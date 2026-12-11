@@ -319,11 +319,11 @@ function vFees(){ensureFees();const sts=ST.students.filter(s=>s.status!=='Left'&
 function feeForm(sid){const s=ST.all.find(x=>x.id===sid);if(!s)return;const d=dueOf(s),pd=paidOf(s),r=Math.max(d-pd,0),p=payOf(s),log=(p&&p.log)||[];
  modal('Fee \u00b7 '+fm,`<div class="nm2" dir="auto">${esc(s.name)}</div><div class="mu" style="margin-bottom:10px">${esc(clName(s.classId))}</div><div class="g"><div class="s"><b>${rs(d)}</b><span>Fee</span></div><div class="s"><b>${rs(pd)}</b><span>Paid</span></div><div class="s"><b style="color:var(--rd)">${rs(r)}</b><span>Remaining</span></div></div>
  <label class="fl">Amount received (Rs.)<input id="fa" type="number" inputmode="decimal" value="${r||''}"></label><label class="fl">Date<input id="fd" type="date" value="${todayS()}"></label><label class="fl">Note (optional)<input id="fn" dir="auto"></label>
- ${log.length?`<div class="mu" style="margin-bottom:6px">Receipts</div><div class="r" style="flex-wrap:wrap">${log.slice(-4).map((x,j)=>`<button class="pb" style="padding:8px 10px" onclick="rcpPdf('${sid}',${log.length>4?log.length-4+j:j})">${esc(x.d)} \u00b7 ${rs(x.a)}</button>`).join('')}</div>`:''}`,
+ ${log.length?`<div class="mu" style="margin-bottom:6px">Receipts</div><div class="r" style="flex-wrap:wrap">${log.slice(-4).map((x,j)=>`<button class="pb" style="padding:8px 10px" onclick="rcpPdf('${sid}',${log.length>4?log.length-4+j:j})">${esc(x.d)} \u00b7 ${rs(x.a)}</button><button class="pb" style="padding:8px 10px" onclick="rcp58Id('${sid}',${log.length>4?log.length-4+j:j})">58 mm</button>`).join('')}</div>`:''}`,
  `<button class="bt" onclick="savePay('${sid}')">Receive payment</button>${pd?`<button class="bt dg" onclick="clearPay('${sid}')">Clear payments</button>`:''}`)}
 function savePay(sid){const s=ST.all.find(x=>x.id===sid),amt=parseFloat($('#fa').value);if(!s||!(amt>0)){toast('Enter an amount');return}
  const k=s.classId+'_'+fm,p=payOf(s),paid=paidOf(s)+amt,log=[...((p&&p.log)||[]),{a:amt,d:$('#fd').value||todayS(),n:$('#fn').value.trim(),r:rcpNo()}],ex=!!ST.fees[k],mo=fm,cid=s.classId,due=dueOf(s);
- enq(()=>wr('fees/'+k,ex,{classId:cid,month:mo,payments:{[sid]:{paid,due,log}}}));LASTR={s,e:log[log.length-1],paid,due,mo};modal('Payment saved',`<div class="mc"><div class="nm2">${rs(amt)} received</div><div class="mu" dir="auto">${esc(s.name)} \u00b7 ${esc(mo)}</div></div>`,`<button class="bt" onclick="rcpNow()">Download receipt</button><button class="bt o" onclick="closeM()">Done</button>`)}
+ enq(()=>wr('fees/'+k,ex,{classId:cid,month:mo,payments:{[sid]:{paid,due,log}}}));LASTR={s,e:log[log.length-1],paid,due,mo};modal('Payment saved',`<div class="mc"><div class="nm2">${rs(amt)} received</div><div class="mu" dir="auto">${esc(s.name)} \u00b7 ${esc(mo)}</div></div>`,`<button class="bt" onclick="rcpNow()">Download receipt (A4)</button><button class="bt o" onclick="rcp58Now()">Receipt for thermal printer (58 mm)</button><button class="bt o" onclick="closeM()">Done</button>`)}
 function clearPay(sid){if(cf!==sid){cf=sid;toast('Tap again to confirm');return}const s=ST.all.find(x=>x.id===sid);if(!s)return;const k=s.classId+'_'+fm,ex=!!ST.fees[k],mo=fm,cid=s.classId,due=dueOf(s);
  closeM();enq(()=>wr('fees/'+k,ex,{classId:cid,month:mo,payments:{[sid]:{paid:0,due,log:[]}}}));toast('Cleared')}
 /* diary */
@@ -846,6 +846,20 @@ function vHub(k){return '<div class="hubl" style="--c:'+HC[k]+'">'+HUBS[k]().fil
 function vHome(){const act=ST.students.filter(s=>s.status!=='Left');
  const big=[['hS','Students',act.length+' students'],['hT','Staff',isP()?ST.teachers.length+' teachers':'Timetable'],['hSc','School',ST.classes.length+' classes'],['hM','More','Backup and settings']];
  return `<div class="hg">${big.map(([k,t,d])=>`<button class="hb" style="--c:${HC[k]}" onclick="go('${k}')"><span class="hi"><svg viewBox="0 0 24 24">${I[k]}</svg></span><b>${t}</b><span class="hd2">${d}</span></button>`).join('')}</div>`+(isP()&&!ST.classes.length?`<div class="mc"><b>Get started</b><div class="mu" style="margin-top:6px">1. Students \u203a Classes: add your classes<br>2. Staff \u203a Teachers: add teachers<br>3. Students \u203a Student list: add students</div></div>`:'')}
+/* 58 mm thermal receipt */
+function rcp58HTML(r){const m=ST.meta||{},s=r.s,ln=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${a}</span><b style="text-align:right">${b}</b></div>`,dash='<div style="border-top:2px dashed #000;margin:5px 0"></div>';
+ return `<div style="width:384px;box-sizing:border-box;padding:10px 8px;background:#fff;color:#000;font:600 19px/1.35 system-ui,Arial,sans-serif"><div dir="auto" style="text-align:center;font-size:22px;font-weight:800">${esc(m.schoolName||'')}</div><div style="text-align:center;font-size:18px;margin:2px 0 6px">FEE RECEIPT</div>${dash}${ln('No',esc(r.e.r||'-'))}${ln('Date',esc(r.e.d||''))}${dash}<div dir="auto" style="font-weight:800">${esc(s.name)}</div><div dir="auto">S/D of ${esc(s.fatherName||'-')}</div>${ln('Class',esc(clName(s.classId)))}${ln('Roll',esc(s.rollNo||'-'))}${ln('Month',esc(r.mo))}${dash}${ln('Fee',rs(r.due))}${ln('Received',rs(+r.e.a))}${ln('Total paid',rs(r.paid))}${ln('Balance',rs(Math.max(r.due-r.paid,0)))}${dash}<div style="text-align:center;font-size:16px">Thank you</div><div style="height:20px"></div></div>`}
+async function rcp58(r){
+ try{if(!window.html2canvas){toast('Tools did not load. Check your internet.');return}
+  const cap=$('#cap');cap.style.width='384px';cap.innerHTML=rcp58HTML(r);if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  const cv=await html2canvas(cap.firstElementChild,{scale:2,backgroundColor:'#ffffff'});cap.innerHTML='';cap.style.width='794px';
+  const blob=await new Promise(x=>cv.toBlob(x,'image/png')),name='Receipt-58mm-'+(r.e.r||'')+'.png',file=new File([blob],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Fee receipt'});return}catch(e){if(e&&e.name==='AbortError')return}}
+  await DL.save({filename:name,data:blob});toast('Receipt image saved. Open it in your printer app.')
+ }catch(e){$('#cap').style.width='794px';toast('Could not make the receipt')}}
+const rcp58Now=()=>{if(LASTR)rcp58(LASTR)};
+function rcp58Id(sid,i){const s=ST.all.find(x=>x.id===sid),p=s&&payOf(s),e=p&&(p.log||[])[i];if(!e){toast('Receipt not found');return}rcp58({s,e,paid:paidOf(s),due:dueOf(s),mo:fm})}
+
 function logoUpload(inp){const f=inp.files&&inp.files[0];if(!f)return;createImageBitmap(f).then(b=>{const k=Math.min(1,256/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return setLogo('logo',c.toDataURL('image/jpeg',0.85))}).catch(()=>toast('Could not read the picture'))}
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 boot();
