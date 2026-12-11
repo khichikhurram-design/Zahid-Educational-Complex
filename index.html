@@ -231,8 +231,8 @@ async function saveSt(id){const fs=stFields(),o=readForm(fs);if(miss(fs,o))retur
  try{const sid=id||D.newId('students');const old=id?ST.all.find(x=>x.id===id):null;const base=old?(({id:_,...r})=>r)(old):{};await D.set('students/'+sid,{...base,...o,updatedAt:D.ts()});closeM();toast('Saved')}catch(e){toast('Could not save: '+(e.code||''))}}
 async function delSt(id){if(cf!==id){cf=id;toast('Tap Delete again to confirm');return}try{await D.del('students/'+id);closeM();toast('Deleted')}catch(e){toast('Could not delete')}}
 function vClasses0(){const l=cls();return (l.length?`<button class="bt o" style="margin-top:0" onclick="stuPdf(cls().map(c=>c.id))">Download student lists PDF (all classes)</button>`:'')+(l.length?l.map(c=>{const n=ST.students.filter(s=>s.classId===c.id&&s.status!=='Left').length;return `<div class="mc ${isP()?'cl':''}" ${isP()?`onclick="clForm('${c.id}')"`:''}><div class="r"><div class="av">${esc((String(c.name||'?').trim()[0]||'?').toUpperCase())}</div><div style="flex:1"><div class="nm2" dir="auto">${esc(c.name)}</div><div class="mu">Class teacher: ${esc(c.teacherName||'not assigned')}</div></div><span class="ch ok">${n} students</span>${n?`<button class="pb" style="padding:6px 10px" onclick="event.stopPropagation();stuPdf(['${c.id}'])">PDF</button>`:''}</div></div>`}).join(''):`<div class="mc mu">No classes yet.${isP()?' Tap + to add one.':''}</div>`)+(isP()?fab('clForm()'):'')}
-function clFields(){return [{k:'name',l:'Class name',r:1,a:1,p:'e.g. Class 5'},{k:'ord',l:'Sort order (number)',t:'number',p:'e.g. 5'},{k:'fee',l:'Monthly fee (Rs.)',t:'number',p:'e.g. 500'},{k:'subjectsText',l:'Subjects and total marks, e.g. English 100, Urdu 100, Math 100',t:'area'},{k:'teacherId',l:'Class teacher',t:'select',o:[['','None'],...ST.teachers.map(t=>[t.id,t.name])]}]}
-function clForm(id){const c0=id?ST.classes.find(x=>x.id===id):{};const c={...c0,subjectsText:(c0.subjects||[]).map(x=>x.n+' '+x.t).join(', ')};const fs=clFields();modal(id?'Edit class':'Add class',fs.map(f=>fld(f,c,false)).join(''),`<button class="bt" onclick="saveCl('${id||''}')">Save</button>${id?`<button class="bt dg" onclick="delCl('${id}')">Delete class</button>`:''}`)}
+function clFields(){return [{k:'name',l:'Class name',r:1,a:1,p:'e.g. Class 5'},{k:'ord',l:'Sort order (number)',t:'number',p:'e.g. 5'},{k:'fee',l:'Monthly fee (Rs.)',t:'number',p:'e.g. 500'},{k:'subjectsText',l:'Subjects (separate with commas), e.g. English, Urdu, Math, Science',t:'area'},{k:'teacherId',l:'Class teacher',t:'select',o:[['','None'],...ST.teachers.map(t=>[t.id,t.name])]}]}
+function clForm(id){const c0=id?ST.classes.find(x=>x.id===id):{};const c={...c0,subjectsText:(c0.subjects||[]).map(x=>x.n).join(', ')};const fs=clFields();modal(id?'Edit class':'Add class',fs.map(f=>fld(f,c,false)).join(''),`<button class="bt" onclick="saveCl('${id||''}')">Save</button>${id?`<button class="bt dg" onclick="delCl('${id}')">Delete class</button>`:''}`)}
 async function setIds(tid,fn){const t=ST.teachers.find(x=>x.id===tid);if(!t)return;await D.merge('teachers/'+tid,{classIds:fn(t.classIds||[])})}
 async function saveCl(id){const fs=clFields(),o=readForm(fs);if(miss(fs,o))return;
  try{const cid=id||D.newId('classes'),old=id?ST.classes.find(x=>x.id===id):null,tn=o.teacherId?(ST.teachers.find(t=>t.id===o.teacherId)||{}).name||'':'';
@@ -331,11 +331,16 @@ function ensureDi(){const cs=myCls();if(!cs.some(c=>c.id===dc))dc=cs[0]?cs[0].id
  unD=db.doc('diary/'+k).onSnapshot(s=>{ST.di={ex:s.exists,entries:s.exists?(cl_(s.data()).entries||[]):[]};render()},()=>toast('Could not load diary'))}
 function setDc(v){dc=v;render()}
 function setDd(v){if(v){dd=v;render()}}
-function diText(){const L=[(ST.meta&&ST.meta.schoolName)||'School','Daily diary - '+clName(dc)+' - '+dd];ST.di.entries.forEach(e=>{L.push('',e.subject+(e.work?': '+e.work:''));if(e.hw)L.push('Homework: '+e.hw)});return 'https://wa.me/?text='+encodeURIComponent(L.join(NL))}
+function diText(){const L=[(ST.meta&&ST.meta.schoolName)||'School','Daily diary - '+clName(dc)+' - '+dd];ST.di.entries.slice().sort((a,b)=>{const o=(((ST.classes.find(x=>x.id===dc)||{}).subjects)||[]).map(z=>z.n),i=o.indexOf(a.subject),j=o.indexOf(b.subject);return (i<0?99:i)-(j<0?99:j)}).forEach(e=>{L.push('',e.subject+(e.work?': '+e.work:''));if(e.hw)L.push('Homework: '+e.hw)});return 'https://wa.me/?text='+encodeURIComponent(L.join(NL))}
 function vDiary(){ensureDi();const cs=myCls();if(!cs.length)return `<div class="mc mu">No class available. ${isP()?'Add classes first.':'Ask the principal to assign a class to you.'}</div>`;
- const en=ST.di.entries;
- return `<div class="r"><select class="f" style="flex:1" onchange="setDc(this.value)">${cs.map(c=>`<option value="${c.id}"${c.id===dc?' selected':''}>${esc(c.name)}</option>`).join('')}</select><input class="f" style="flex:1" type="date" value="${dd}" onchange="setDd(this.value)"></div>`+
- (en.length?en.map((e,i)=>`<div class="mc cl" onclick="diForm(${i})"><div class="nm2" dir="auto">${esc(e.subject)}</div>${e.work?`<div class="mu" dir="auto">Classwork: ${esc(e.work)}</div>`:''}${e.hw?`<div class="mu" dir="auto">Homework: ${esc(e.hw)}</div>`:''}</div>`).join('')+`<a class="bt o" target="_blank" rel="noopener" href="${diText()}">Share diary on WhatsApp</a>`:`<div class="mc mu">No diary entries for this day. Tap + to add the first subject.</div>`)+fab('diForm(-1)')}
+ const c=ST.classes.find(x=>x.id===dc),subs=(c&&c.subjects)||[],en=ST.di.entries,has=e=>e&&(e.work||e.hw),done=subs.filter(b=>has(en.find(e=>e.subject===b.n))).length;
+ let h=`<div class="r"><select class="f" style="flex:1" onchange="setDc(this.value)">${cs.map(x=>`<option value="${x.id}"${x.id===dc?' selected':''}>${esc(x.name)}</option>`).join('')}</select><input class="f" style="flex:1" type="date" value="${dd}" onchange="setDd(this.value)"></div>`;
+ if(!subs.length)h+=`<div class="mc mu">This class has no subjects yet. Open Students \u203a Classes and add the subjects first.</div>`;
+ else h+=`<div class="mu" style="margin:2px 0 8px">${done} of ${subs.length} subjects written</div>`+subs.map((b,i)=>{const e=en.find(x=>x.subject===b.n);return `<div class="mc cl" onclick="diSub(${i})"><div class="r" style="margin:0"><div style="flex:1;min-width:0"><div class="nm2" dir="auto">${esc(b.n)}</div>${has(e)?`${e.work?`<div class="mu" dir="auto">Classwork: ${esc(e.work)}</div>`:''}${e.hw?`<div class="mu" dir="auto">Homework: ${esc(e.hw)}</div>`:''}`:'<div class="mu">Not written yet</div>'}</div><span class="ch ${has(e)?'ok':''}">${has(e)?'Written':'Pending'}</span></div></div>`}).join('');
+ const oth=en.map((e,i)=>[e,i]).filter(([e])=>!subs.some(b=>b.n===e.subject));
+ if(oth.length)h+=`<h3>Other notes</h3>`+oth.map(([e,i])=>`<div class="mc cl" onclick="diForm(${i})"><div class="nm2" dir="auto">${esc(e.subject)}</div>${e.work?`<div class="mu" dir="auto">Classwork: ${esc(e.work)}</div>`:''}${e.hw?`<div class="mu" dir="auto">Homework: ${esc(e.hw)}</div>`:''}</div>`).join('');
+ if(en.length)h+=`<a class="bt o" target="_blank" rel="noopener" href="${diText()}">Share diary on WhatsApp</a>`;
+ return h+fab('diForm(-1)')}
 const diFields=()=>[{k:'subject',l:'Subject',r:1,a:1},{k:'work',l:'Classwork',t:'area'},{k:'hw',l:'Homework',t:'area'}];
 function diForm(i){const e=i>=0?ST.di.entries[i]:{};const fs=diFields();modal(i>=0?'Edit entry':'Add entry',fs.map(f=>fld(f,e||{},false)).join(''),`<button class="bt" onclick="saveDi(${i})">Save</button>${i>=0?`<button class="bt dg" onclick="delDi(${i})">Delete entry</button>`:''}`)}
 function writeDi(entries){const k=diKey,cid=dc,dt=dd,ex=ST.di.ex;ST.di={...ST.di,entries};render();enq(()=>wr('diary/'+k,ex,{classId:cid,date:dt,entries,by:me.name,updatedAt:D.ts()}))}
@@ -345,33 +350,33 @@ function delDi(i){if(cf!=='d'+i){cf='d'+i;toast('Tap Delete again to confirm');r
 let xm='',xc='',xs='',rv='marks',resKey='',unR=null;
 const exs=()=>ST.exams.slice().sort((a,b)=>(a.ord||0)-(b.ord||0)||String(a.name).localeCompare(b.name));
 const rid=()=>Math.random().toString(36).slice(2,8);
-function parseSubs(txt,old){return String(txt||'').split(/[,\n]+/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(.*?)[\s:]+(\d+(?:\.\d+)?)$/),n=(m?m[1]:x).trim(),t=m?parseFloat(m[2]):100,o=(old||[]).find(b=>b.n===n);return {id:o?o.id:rid(),n,t}})}
+function parseSubs(txt,old){return String(txt||'').split(/[,\n]+/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(.*?)[\s:]+(\d+(?:\.\d+)?)$/),n=(m?m[1]:x).trim(),t=m?parseFloat(m[2]):0,o=(old||[]).find(b=>b.n===n);return {id:o?o.id:rid(),n,t}})}
 const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':p>=(+((ST.meta&&ST.meta.passPercent)||33))?'E':'F';
-function calc(cid,marks){const c=ST.classes.find(x=>x.id===cid),subs=(c&&c.subjects)||[],pp=+((ST.meta&&ST.meta.passPercent)||33);
+function calc(cid,marks){const c=ST.classes.find(x=>x.id===cid),subs=subsOf(cid),pp=+((ST.meta&&ST.meta.passPercent)||33);
  const rows=actSts(cid).map(s=>{const m=marks[s.id]||{};let got=0,tot=0,any=false,fail=false;
   const sj=subs.map(b=>{const v=m[b.id],has=v!==undefined&&v!=='';tot+=+b.t||0;if(has){any=true;if(v==='A')fail=true;else{got+=+v;if(+v<(+b.t)*pp/100)fail=true}}return {...b,v:has?v:null}});
   const pct=tot?got/tot*100:0,done=sj.length>0&&sj.every(x=>x.v!==null);return {s,sj,got,tot,pct,any,done,pass:done&&!fail&&pct>=pp,grade:grade(pct)}});
  const rk=rows.filter(r=>r.done).sort((a,b)=>b.got-a.got);rk.forEach((r,i)=>{r.pos=i>0&&r.got===rk[i-1].got?rk[i-1].pos:i+1});return rows}
 function ensureRes(){const cs=myCls(),es=exs();if(!es.some(e=>e.id===xm))xm=es.length?es[es.length-1].id:'';if(!cs.some(c=>c.id===xc))xc=cs[0]?cs[0].id:'';
  const c=ST.classes.find(x=>x.id===xc),sb=(c&&c.subjects)||[];if(!sb.some(b=>b.id===xs))xs=sb[0]?sb[0].id:'';
- const k=xm&&xc?xm+'_'+xc:'';if(k===resKey)return;resKey=k;if(unR){unR();unR=null}ST.res={ex:false,marks:{}};if(!k)return;
- unR=db.doc('results/'+k).onSnapshot(s=>{ST.res={ex:s.exists,marks:s.exists?(cl_(s.data()).marks||{}):{}};render()},()=>toast('Could not load results'))}
+ const k=xm&&xc?xm+'_'+xc:'';if(k===resKey)return;resKey=k;if(unR){unR();unR=null}ST.res={ex:false,marks:{},totals:{}};if(!k)return;
+ unR=db.doc('results/'+k).onSnapshot(s=>{ST.res={ex:s.exists,marks:s.exists?(cl_(s.data()).marks||{}):{},totals:s.exists?(cl_(s.data()).totals||{}):{}};render()},()=>toast('Could not load results'))}
 const setXm=v=>{xm=v;render()},setXc=v=>{xc=v;render()},setXs=v=>{xs=v;render()},setRv=v=>{rv=v;render()};
 function vResults(){ensureRes();const es=exs(),cs=myCls();
  let h=back()+`<div class="r"><select class="f" style="flex:1" onchange="setXm(this.value)">${es.map(e=>`<option value="${e.id}"${e.id===xm?' selected':''}>${esc(e.name)}</option>`).join('')||'<option value="">No exam yet</option>'}</select>${isP()?`<button class="pb" onclick="exForm('${xm}')"${xm?'':' style="display:none"'}>Edit</button><button class="pb" onclick="exForm('')">+ Exam</button>`:''}</div>`;
  if(!es.length)return h+`<div class="mc mu">No exam yet. ${isP()?'Tap + Exam to create one, e.g. First Term 2026.':'Ask the principal to create an exam.'}</div>`;
  if(!cs.length)return h+`<div class="mc mu">No class available.</div>`;
- const c=ST.classes.find(x=>x.id===xc),sb=(c&&c.subjects)||[];
+ const c=ST.classes.find(x=>x.id===xc),sb=subsOf(xc);
  h+=`<div class="r"><select class="f" style="flex:1" onchange="setXc(this.value)">${cs.map(c=>`<option value="${c.id}"${c.id===xc?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`;
  if(!sb.length)return h+`<div class="mc mu">This class has no subjects yet. Open More \u203a Classes, open the class and enter subjects with total marks, e.g. English 100, Urdu 100.</div>`;
  h+=`<div class="r">${[['marks','Marks'],['sheet','Sheet'],['cards','Cards']].map(([k,l])=>`<button class="pb ${rv===k?'on':''}" style="flex:1;padding:10px 0;${rv===k?'background:var(--ac);color:var(--on)':''}" onclick="setRv('${k}')">${l}</button>`).join('')}</div>`;
  return h+(rv==='marks'?resMarks(sb):rv==='sheet'?resSheet(sb):resCards())}
-function curSub(){const c=ST.classes.find(x=>x.id===xc);return ((c&&c.subjects)||[]).find(b=>b.id===xs)||{t:100}}
+function curSub(){return subsOf(xc).find(b=>b.id===xs)||{t:0}}
 function cntMarks(){const sts=actSts(xc);let n=0;sts.forEach(s=>{const v=(ST.res.marks[s.id]||{})[xs];if(v!==undefined&&v!=='')n++});return n+' of '+sts.length+' entered'}
 function resMarks(sb){const sub=curSub(),sts=actSts(xc);
- return `<div class="r"><select class="f" style="flex:1" onchange="setXs(this.value)">${sb.map(b=>`<option value="${b.id}"${b.id===xs?' selected':''}>${esc(b.n)} (${b.t})</option>`).join('')}</select></div><div class="mu" style="margin-bottom:8px">Total marks: ${sub.t} \u00b7 <span id="cm">${cntMarks()}</span> \u00b7 Type A for absent</div>`+
+ return `<div class="r"><select class="f" style="flex:1" onchange="setXs(this.value)">${sb.map(b=>`<option value="${b.id}"${b.id===xs?' selected':''}>${esc(b.n)}${b.t?' ('+b.t+')':''}</option>`).join('')}</select></div><label class="fl">Total marks of this subject in this exam<input class="f mk" type="number" inputmode="decimal" value="${sub.t||''}" placeholder="e.g. 50" onchange="setTot(this.value)"></label><div class="mu" style="margin-bottom:8px"><span id="cm">${cntMarks()}</span> \u00b7 Type A for absent</div>`+
  (sts.length?sts.map(s=>{const v=(ST.res.marks[s.id]||{})[xs];return `<div class="mc"><div class="r" style="margin:0"><div style="flex:1;min-width:0"><div class="nm2" dir="auto">${esc(s.name)}</div><div class="mu">${s.rollNo?'Roll '+esc(s.rollNo):'&nbsp;'}</div></div><input class="f mk" style="width:88px;text-align:center" inputmode="decimal" value="${v==null?'':esc(v)}" placeholder="-" onchange="setMark('${s.id}',this.value)"></div></div>`}).join(''):`<div class="mc mu">No students in this class.</div>`)}
-function setMark(sid,raw){const sub=curSub();let v=String(raw).trim();
+function setMark(sid,raw){const sub=curSub();let v=String(raw).trim();if(v!==''&&!(+sub.t>0)){toast('Enter the total marks of this subject first');render();return}
  if(v!==''){if(/^a$/i.test(v))v='A';else{const n=parseFloat(v);if(isNaN(n)||n<0||n>+sub.t){toast('Enter 0 to '+sub.t+', or A for absent');render();return}v=n}}
  const k=resKey,cid=xc,eid=xm,sbid=xs,ex=ST.res.ex;ST.res={...ST.res,marks:{...ST.res.marks,[sid]:{...(ST.res.marks[sid]||{}),[sbid]:v}}};
  enq(()=>wr('results/'+k,ex,{examId:eid,classId:cid,marks:{[sid]:{[sbid]:v}}}));const e=$('#cm');if(e)e.textContent=cntMarks()}
@@ -422,7 +427,7 @@ function sheetHTML(rows,sb,exn,cn){const m=ST.meta||{},th='border:1px solid #444
 async function sheetPdf(){
  try{const J=window.jspdf&&window.jspdf.jsPDF;if(!J||!window.html2canvas){toast('PDF tools did not load. Check your internet.');return}
   const dn=DL;if(!dn){toast('Saving files is not available here');return}
-  const c=ST.classes.find(x=>x.id===xc),sb=(c&&c.subjects)||[],rows=calc(xc,ST.res.marks);if(!rows.length){toast('No students in this class');return}
+  const c=ST.classes.find(x=>x.id===xc),sb=subsOf(xc),rows=calc(xc,ST.res.marks);if(!rows.length){toast('No students in this class');return}
   toast('Preparing the PDF\u2026');const exn=exName(),cn=clName(xc),cap=$('#cap'),doc=new J({orientation:'l',unit:'mm',format:'a4'}),per=16,pgs=Math.ceil(rows.length/per);cap.style.width='1123px';
   for(let i=0;i<pgs;i++){cap.innerHTML=sheetHTML(rows.slice(i*per,(i+1)*per),sb,exn,cn);if(document.fonts&&document.fonts.ready)await document.fonts.ready;
    const cv=await html2canvas(cap.firstElementChild,{scale:2,backgroundColor:'#ffffff'}),w=277,h=Math.min(w*cv.height/cv.width,192);if(i>0)doc.addPage();doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',10,8,w,h)}
@@ -833,7 +838,7 @@ async function xlsBackup(){const X=window.XLSX;if(!X){toast('Excel tool did not 
   const wb=X.utils.book_new(),add=(n,rows)=>X.utils.book_append_sheet(wb,X.utils.json_to_sheet(rows.length?rows:[{}]),n);
   add('Students',ST.all.map(s=>({Name:s.name,Father:s.fatherName,Class:clName(s.classId),Roll:s.rollNo,GR:s.grNo,Gender:s.gender,DOB:s.dob,Phone:s.phone,BForm:s.bform,Address:s.address,Admitted:s.admDate,Status:s.status,MonthlyFee:s.feeOverride})));
   add('Teachers',ST.teachers.map(t=>({Name:t.name,Designation:t.designation,Phone:t.phone,CNIC:t.cnic,Qualification:t.qualification,Joined:t.joined,Salary:t.salary,Email:t.email})));
-  add('Classes',cls().map(c=>({Class:c.name,Fee:c.fee,ClassTeacher:c.teacherName,Subjects:(c.subjects||[]).map(b=>b.n+' '+b.t).join(', ')})));
+  add('Classes',cls().map(c=>({Class:c.name,Fee:c.fee,ClassTeacher:c.teacherName,Subjects:(c.subjects||[]).map(b=>b.n).join(', ')})));
   const fr=[];ST.fa.forEach(d=>{const p=d.payments||{};for(const k in p){const st=ST.all.find(x=>x.id===k);fr.push({Month:d.month,Class:clName(d.classId),Student:st?st.name:k,Fee:p[k].due,Paid:p[k].paid,Payments:(p[k].log||[]).map(e=>e.d+' '+e.a+(e.r?' '+e.r:'')).join('; ')})}});add('Fee payments',fr);
   add('Funds',ST.fn.map(x=>({Date:x.date,Type:x.type==='in'?'Income':'Expense',Category:x.cat,Amount:x.amount,Note:x.note})));
   const sr=[];for(const m in ST.sal){const x=ST.sal[m].paid||{};for(const k in x){const t=ST.teachers.find(y=>y.id===k);sr.push({Month:m,Teacher:t?t.name:k,Paid:x[k].amt,Date:x[k].date})}}add('Salaries',sr);
@@ -859,6 +864,15 @@ async function rcp58(r){
  }catch(e){$('#cap').style.width='794px';toast('Could not make the receipt')}}
 const rcp58Now=()=>{if(LASTR)rcp58(LASTR)};
 function rcp58Id(sid,i){const s=ST.all.find(x=>x.id===sid),p=s&&payOf(s),e=p&&(p.log||[])[i];if(!e){toast('Receipt not found');return}rcp58({s,e,paid:paidOf(s),due:dueOf(s),mo:fm})}
+
+/* exam totals and subject-wise diary */
+const totOf=b=>{const x=ST.res&&ST.res.totals&&ST.res.totals[b.id];return (x!=null&&x!=='')?+x:(+b.t||0)};
+const subsOf=cid=>{const c=ST.classes.find(x=>x.id===cid);return ((c&&c.subjects)||[]).map(b=>({...b,t:totOf(b)}))};
+function setTot(v){const n=parseFloat(v);if(!(n>0)){toast('Enter the total marks, for example 50');return}const k=resKey,cid=xc,eid=xm,sbid=xs;ST.res={...ST.res,totals:{...(ST.res.totals||{}),[sbid]:n}};enq(()=>wr('results/'+k,ST.res.ex,{examId:eid,classId:cid,totals:{[sbid]:n}}));toast('Total saved');render()}
+function diSub(i){const c=ST.classes.find(x=>x.id===dc),b=((c&&c.subjects)||[])[i];if(!b)return;const e=ST.di.entries.find(x=>x.subject===b.n)||{};
+ modal(b.n,`<div class="mu" style="margin-bottom:8px">${esc(clName(dc))} \u00b7 ${esc(dd)}</div>`+[{k:'work',l:'Classwork',t:'area'},{k:'hw',l:'Homework',t:'area'}].map(f=>fld(f,e,false)).join(''),`<button class="bt" onclick="saveDiSub(${i})">Save</button>${(e.work||e.hw)?`<button class="bt dg" onclick="delDiSub(${i})">Clear this subject</button>`:''}`)}
+function saveDiSub(i){const c=ST.classes.find(x=>x.id===dc),b=((c&&c.subjects)||[])[i];if(!b)return;const o=readForm([{k:'work'},{k:'hw'}]),en=ST.di.entries.slice(),j=en.findIndex(x=>x.subject===b.n),ent={subject:b.n,work:o.work||'',hw:o.hw||''};if(j>=0)en[j]=ent;else en.push(ent);closeM();writeDi(en);toast('Saved')}
+function delDiSub(i){const c=ST.classes.find(x=>x.id===dc),b=((c&&c.subjects)||[])[i];if(!b)return;if(cf!=='ds'+i){cf='ds'+i;toast('Tap again to confirm');return}closeM();writeDi(ST.di.entries.filter(x=>x.subject!==b.n));toast('Cleared')}
 
 function logoUpload(inp){const f=inp.files&&inp.files[0];if(!f)return;createImageBitmap(f).then(b=>{const k=Math.min(1,256/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return setLogo('logo',c.toDataURL('image/jpeg',0.85))}).catch(()=>toast('Could not read the picture'))}
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
